@@ -1,59 +1,92 @@
 
 
 
+
 <script setup>
 import { ref } from 'vue'
 import LoginForm from './components/LoginForm.vue'
 import PerfilUsuario from './components/PerfilUsuario.vue'
 import ListaItems from './components/ListaItems.vue'
 import DetalleItem from './components/DetalleItem.vue'
+import FormularioItem from './components/FormularioItem.vue'
 
 const token = ref(localStorage.getItem('token'))
-
-// Guardar el ID del item seleccionado
 const itemSeleccionado = ref(null)
+const mostrarFormulario = ref(false)
+const itemEditando = ref(null)
+const recargarPerfil = ref(0)
 
-// Recibir el aviso de inicio de sesión
 function alIniciarSesion(nuevoToken) {
   token.value = nuevoToken
 }
 
-// Cerrar sesión
 function alCerrarSesion() {
   localStorage.removeItem('token')
   token.value = null
   itemSeleccionado.value = null
+  cerrarFormulario()
 }
 
-// Mostrar el detalle del item seleccionado
 function verDetalle(id) {
   itemSeleccionado.value = id
 }
 
-// Regresar al listado
-function volverLista() {
+function volverALista() {
   itemSeleccionado.value = null
+}
+
+// Formulario vacío para crear
+function nuevoItem() {
+  itemEditando.value = null
+  mostrarFormulario.value = true
+}
+
+// Formulario lleno con los datos del item
+function editarItem(item) {
+  itemEditando.value = item
+  mostrarFormulario.value = true
+}
+
+function cerrarFormulario() {
+  mostrarFormulario.value = false
+  itemEditando.value = null
+}
+
+function alGuardar() {
+  cerrarFormulario()
+  recargarPerfil.value++
+}
+
+function alEliminar() {
+  recargarPerfil.value++
 }
 </script>
 
 <template>
   <template v-if="token">
-    <PerfilUsuario @sesion-cerrada="alCerrarSesion" />
+    <PerfilUsuario :key="recargarPerfil" @sesion-cerrada="alCerrarSesion" />
+
+    <FormularioItem
+      v-if="mostrarFormulario"
+      :item="itemEditando"
+      @guardado="alGuardar"
+      @cancelar="cerrarFormulario"
+    />
 
     <DetalleItem
-      v-if="itemSeleccionado !== null"
+      v-else-if="itemSeleccionado"
       :id="itemSeleccionado"
-      @volver="volverLista"
+      @volver="volverALista"
     />
 
     <ListaItems
       v-else
       @ver-detalle="verDetalle"
+      @nuevo="nuevoItem"
+      @editar="editarItem"
+      @eliminado="alEliminar"
     />
   </template>
 
-  <LoginForm
-    v-else
-    @sesion-iniciada="alIniciarSesion"
-  />
+  <LoginForm v-else @sesion-iniciada="alIniciarSesion" />
 </template>
