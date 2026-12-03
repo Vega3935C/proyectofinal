@@ -1,9 +1,11 @@
 
 
 
+
 <script setup>
 import { ref, onMounted } from 'vue'
 import { obtenerItems, eliminarItem } from '../services/api.js'
+import { enLinea } from '../services/conexion.js'
 
 const emit = defineEmits(['ver-detalle', 'nuevo', 'editar', 'eliminado'])
 
@@ -45,6 +47,8 @@ function irAPagina(numero) {
 }
 
 async function borrar(item) {
+  if (!enLinea.value) return
+
   const confirmado = confirm(
     `¿Eliminar "${item.name}"? Esta acción no se puede deshacer.`
   )
@@ -54,14 +58,12 @@ async function borrar(item) {
   try {
     await eliminarItem(item.id)
 
-    // Si era el único item de la página, regresamos a la anterior
     if (items.value.length === 1 && pagina.value > 1) {
       pagina.value--
     }
 
     await cargarItems()
     emit('eliminado')
-
   } catch (e) {
     error.value = e.message
   }
@@ -73,7 +75,12 @@ onMounted(cargarItems)
 <template>
   <h2>Mis items</h2>
 
-  <button @click="emit('nuevo')">+ Nuevo item</button>
+  <button
+    :disabled="!enLinea"
+    @click="emit('nuevo')"
+  >
+    + Nuevo item
+  </button>
 
   <form @submit.prevent="buscar">
     <input
@@ -119,11 +126,17 @@ onMounted(cargarItems)
               Ver detalle
             </button>
 
-            <button @click="emit('editar', item)">
+            <button
+              :disabled="!enLinea"
+              @click="emit('editar', item)"
+            >
               Editar
             </button>
 
-            <button @click="borrar(item)">
+            <button
+              :disabled="!enLinea"
+              @click="borrar(item)"
+            >
               Eliminar
             </button>
           </td>

@@ -27,36 +27,23 @@ export async function obtenerToken(correo, licencia) {
   return datos
 }
 
+
+
+
+
+
 // Consulta los datos del alumno dueño del token
 export async function obtenerPerfil() {
-  const token = localStorage.getItem('token')
-
-  if (!token) {
-    throw new Error('No hay token guardado. Inicia sesión primero.')
-  }
-
-  const respuesta = await fetch(`${API_URL}/me`, {
-    method: 'GET',
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      'Accept': 'application/json'
-    }
-  })
-
-  const datos = await respuesta.json()
-
-  if (respuesta.status === 401) {
-    localStorage.removeItem('token')
-    throw new Error('Tu token no es válido o ya expiró. Vuelve a iniciar sesión.')
-  }
-
-  if (!respuesta.ok) {
-    throw new Error(datos.error || 'No se pudo consultar el perfil')
-  }
-
-  return datos
+  return peticionConToken('/me')
 }
+
+
+
+
+
+
+
+
 
 
 
@@ -67,45 +54,49 @@ async function peticionConToken(ruta, opciones = {}) {
     throw new Error('No hay token guardado. Inicia sesión primero.')
   }
 
-  const respuesta = await fetch(`${API_URL}${ruta}`, {
-    ...opciones,
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      'Accept': 'application/json'
-    }
-  })
+  let respuesta
 
-  // Token inválido o expirado
+  try {
+    respuesta = await fetch(`${API_URL}${ruta}`, {
+      ...opciones,
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      }
+    })
+  } catch {
+    throw new Error(
+      navigator.onLine
+        ? 'No se pudo conectar con la API. Intenta de nuevo.'
+        : 'Sin conexión y sin datos guardados para esta consulta.'
+    )
+  }
+
+  
   if (respuesta.status === 401) {
     localStorage.removeItem('token')
     throw new Error('Tu token no es válido o ya expiró. Vuelve a iniciar sesión.')
   }
 
-  // 204 = respuesta sin contenido
+  
   if (respuesta.status === 204) {
     return null
   }
 
   const datos = await respuesta.json()
 
-
-
-
-
   if (!respuesta.ok) {
-  const error = new Error(datos.error || `Error ${respuesta.status}`)
-  
-  error.detalles = datos.details || {}
-  throw error
-}
-
-
-
-
+    const error = new Error(datos.error || `Error ${respuesta.status}`)
+    error.detalles = datos.details || {}
+    throw error
+  }
 
   return datos
 }
+
+
+
 
 
 // Lista de items, con búsqueda y páginas de 5 en 5

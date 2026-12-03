@@ -1,7 +1,9 @@
 
+
 <script setup>
 import { ref } from 'vue'
 import { crearItem, actualizarItem } from '../services/api.js'
+import { enLinea } from '../services/conexion.js'
 
 // Si recibe un item, el formulario es para editar; si no, para crear
 const props = defineProps({
@@ -23,11 +25,15 @@ const error = ref('')
 const errores = ref({})
 
 async function guardar() {
+  if (!enLinea.value) {
+    error.value = 'No puedes guardar cambios sin conexión.'
+    return
+  }
+
   guardando.value = true
   error.value = ''
   errores.value = {}
 
-  // Usamos los nombres de campo que pide la API
   const datos = {
     name: nombre.value,
     description: descripcion.value || null,
@@ -57,6 +63,10 @@ async function guardar() {
 <template>
   <h2>{{ editando ? 'Editar item' : 'Nuevo item' }}</h2>
 
+  <p v-if="!enLinea">
+    No puedes guardar cambios sin conexión. Reconéctate a Internet para continuar.
+  </p>
+
   <form @submit.prevent="guardar">
     <label>Nombre</label>
     <input v-model="nombre" type="text" />
@@ -82,7 +92,7 @@ async function guardar() {
       {{ errores.quantity.join(', ') }}
     </small>
 
-    <button type="submit" :disabled="guardando">
+    <button type="submit" :disabled="guardando || !enLinea">
       {{ guardando ? 'Guardando...' : 'Guardar' }}
     </button>
 
