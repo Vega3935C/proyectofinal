@@ -6,7 +6,7 @@
 import { ref, onMounted } from 'vue'
 import { obtenerItems, eliminarItem } from '../services/api.js'
 import { enLinea } from '../services/conexion.js'
-
+import { guardarPendiente } from '../services/sincronizacion.js'
 const emit = defineEmits(['ver-detalle', 'nuevo', 'editar', 'eliminado'])
 
 const items = ref([])
@@ -46,15 +46,27 @@ function irAPagina(numero) {
   cargarItems()
 }
 
-async function borrar(item) {
-  if (!enLinea.value) return
 
+
+
+
+
+async function borrar(item) {
   const confirmado = confirm(
     `¿Eliminar "${item.name}"? Esta acción no se puede deshacer.`
   )
 
   if (!confirmado) return
 
+  // Sin conexión: guardamos la operación y quitamos el item de la vista
+  if (!enLinea.value) {
+    await guardarPendiente('eliminar', item.id, { name: item.name })
+    items.value = items.value.filter((i) => i.id !== item.id)
+    emit('eliminado')
+    return
+  }
+
+  // Con conexión: igual que en el Entregable 5
   try {
     await eliminarItem(item.id)
 
@@ -64,10 +76,17 @@ async function borrar(item) {
 
     await cargarItems()
     emit('eliminado')
+
   } catch (e) {
     error.value = e.message
   }
 }
+
+
+
+
+
+
 
 onMounted(cargarItems)
 </script>
@@ -75,12 +94,22 @@ onMounted(cargarItems)
 <template>
   <h2>Mis items</h2>
 
-  <button
-    :disabled="!enLinea"
-    @click="emit('nuevo')"
-  >
-    + Nuevo item
-  </button>
+
+
+
+
+
+
+ <button @click="emit('nuevo')">
+  + Nuevo item
+</button>
+
+<small v-if="!enLinea">
+  Sin conexión: tus cambios se guardarán y se enviarán cuando vuelva Internet.
+</small>
+
+
+
 
   <form @submit.prevent="buscar">
     <input
@@ -121,22 +150,42 @@ onMounted(cargarItems)
           <td>${{ Number(item.price).toFixed(2) }}</td>
           <td>{{ item.quantity }}</td>
 
+
+
+
           <td>
             <button @click="emit('ver-detalle', item.id)">
               Ver detalle
             </button>
 
+
+
+
+
             <button
-              :disabled="!enLinea"
+              
               @click="emit('editar', item)"
             >
               Editar
             </button>
 
+
+
+
+
+
+
+
+
             <button
-              :disabled="!enLinea"
+              
               @click="borrar(item)"
             >
+
+
+
+
+
               Eliminar
             </button>
           </td>

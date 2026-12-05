@@ -1,11 +1,12 @@
 
 
+
 <script setup>
 import { ref } from 'vue'
 import { crearItem, actualizarItem } from '../services/api.js'
 import { enLinea } from '../services/conexion.js'
+import { guardarPendiente } from '../services/sincronizacion.js'
 
-// Si recibe un item, el formulario es para editar; si no, para crear
 const props = defineProps({
   item: { type: Object, default: null }
 })
@@ -14,7 +15,6 @@ const emit = defineEmits(['guardado', 'cancelar'])
 
 const editando = props.item !== null
 
-// Los campos empiezan con los datos del item, o vacíos si es nuevo
 const nombre = ref(editando ? props.item.name : '')
 const descripcion = ref(editando ? (props.item.description || '') : '')
 const precio = ref(editando ? Number(props.item.price) : 0)
@@ -25,14 +25,16 @@ const error = ref('')
 const errores = ref({})
 
 async function guardar() {
-  if (!enLinea.value) {
-    error.value = 'No puedes guardar cambios sin conexión.'
+  error.value = ''
+  errores.value = {}
+
+  // Validación local
+  if (!nombre.value.trim()) {
+    errores.value = { name: ['El nombre es obligatorio'] }
     return
   }
 
   guardando.value = true
-  error.value = ''
-  errores.value = {}
 
   const datos = {
     name: nombre.value,
@@ -42,13 +44,29 @@ async function guardar() {
   }
 
   try {
+    // Sin conexión: guardamos el cambio en IndexedDB
+    if (!enLinea.value) {
+      await guardarPendiente(
+        editando ? 'editar' : 'crear',
+        editando ? props.item.id : null,
+        datos
+      )
+
+      emit(
+        'guardado',
+        'Guardado sin conexión. Se enviará cuando vuelva Internet.'
+      )
+      return
+    }
+
+    // Con conexión: enviamos directamente a la API
     if (editando) {
       await actualizarItem(props.item.id, datos)
     } else {
       await crearItem(datos)
     }
 
-    emit('guardado')
+    emit('guardado', editando ? 'Item actualizado.' : 'Item creado.')
 
   } catch (e) {
     error.value = e.message
@@ -57,15 +75,12 @@ async function guardar() {
   } finally {
     guardando.value = false
   }
+
 }
 </script>
 
 <template>
   <h2>{{ editando ? 'Editar item' : 'Nuevo item' }}</h2>
-
-  <p v-if="!enLinea">
-    No puedes guardar cambios sin conexión. Reconéctate a Internet para continuar.
-  </p>
 
   <form @submit.prevent="guardar">
     <label>Nombre</label>
@@ -92,7 +107,7 @@ async function guardar() {
       {{ errores.quantity.join(', ') }}
     </small>
 
-    <button type="submit" :disabled="guardando || !enLinea">
+    <button type="submit" :disabled="guardando">
       {{ guardando ? 'Guardando...' : 'Guardar' }}
     </button>
 
@@ -103,3 +118,5 @@ async function guardar() {
 
   <p v-if="error">Error: {{ error }}</p>
 </template>
+
+

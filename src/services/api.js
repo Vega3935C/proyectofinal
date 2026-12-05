@@ -74,10 +74,22 @@ async function peticionConToken(ruta, opciones = {}) {
   }
 
   
-  if (respuesta.status === 401) {
-    localStorage.removeItem('token')
-    throw new Error('Tu token no es válido o ya expiró. Vuelve a iniciar sesión.')
-  }
+
+
+
+
+
+
+if (respuesta.status === 401) {
+  localStorage.removeItem('token')
+
+  const error = new Error('Tu token no es válido o ya expiró. Vuelve a iniciar sesión.')
+  error.status = 401
+  throw error
+}
+
+
+
 
   
   if (respuesta.status === 204) {
@@ -86,11 +98,12 @@ async function peticionConToken(ruta, opciones = {}) {
 
   const datos = await respuesta.json()
 
-  if (!respuesta.ok) {
-    const error = new Error(datos.error || `Error ${respuesta.status}`)
-    error.detalles = datos.details || {}
-    throw error
-  }
+ if (!respuesta.ok) {
+  const error = new Error(datos.error || `Error ${respuesta.status}`)
+  error.detalles = datos.details || {}
+  error.status = respuesta.status
+  throw error
+}
 
   return datos
 }
